@@ -128,9 +128,10 @@ class TestConcurrency(TempStoreMixin, unittest.TestCase):
         memory file (success) or in conflicts/ (loser). Zero silent loss."""
         self.add(name="contended", body="base\n")
         attempts = 50
-        q = multiprocessing.Queue()
-        procs = [multiprocessing.Process(target=_cas_worker,
-                                         args=(str(self.store), w, attempts, q))
+        mp_ctx = multiprocessing.get_context("fork") if "fork" in multiprocessing.get_all_start_methods() else multiprocessing
+        q = mp_ctx.Queue()
+        procs = [mp_ctx.Process(target=_cas_worker,
+                                 args=(str(self.store), w, attempts, q))
                  for w in (1, 2)]
         for p in procs:
             p.start()

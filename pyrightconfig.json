@@ -1,0 +1,7 @@
+{
+  "stubPath": "typings",
+  "extraPaths": [
+    "engram/src"
+  ]
+}
+

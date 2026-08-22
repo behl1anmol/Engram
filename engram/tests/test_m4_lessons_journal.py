@@ -118,8 +118,9 @@ class TestConcurrentReinforcement(TempStoreMixin, unittest.TestCase):
     def test_parallel_applied_never_loses_an_increment(self):
         self.add_lesson("contended-lesson", "Contended lesson for the race test")
         n = 25
-        q = multiprocessing.Queue()
-        procs = [multiprocessing.Process(target=_applied_worker,
+        mp_ctx = multiprocessing.get_context("fork") if "fork" in multiprocessing.get_all_start_methods() else multiprocessing
+        q = mp_ctx.Queue()
+        procs = [mp_ctx.Process(target=_applied_worker,
                                          args=(str(self.store), n, q))
                  for _ in range(2)]
         for p in procs:
