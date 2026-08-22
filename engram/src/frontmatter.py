@@ -22,7 +22,6 @@ NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 KEY_RE = re.compile(r"^[a-z_]+$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
-
 def parse_memory_text(text: str, origin: str = "<memory>"):
     """Parse a memory file into (meta: dict, body: str).
 
@@ -57,12 +56,13 @@ def parse_memory_text(text: str, origin: str = "<memory>"):
             raise FrontmatterError(f"{origin}:{lineno}: bad key {key!r}")
         if key in meta:
             raise FrontmatterError(f"{origin}:{lineno}: duplicate key {key!r}")
-        if raw.startswith("["):
-            if not raw.endswith("]"):
+        if key in LIST_FIELDS:
+            if raw.startswith("[") and raw.endswith("]"):
+                items = [i.strip().strip("'\"") for i in raw[1:-1].split(",")]
+                meta[key] = [i for i in items if i]
+            else:
                 raise FrontmatterError(
                     f"{origin}:{lineno}: list must be inline '[a, b]'")
-            items = [i.strip().strip("'\"") for i in raw[1:-1].split(",")]
-            meta[key] = [i for i in items if i]
         elif raw == "":
             raise FrontmatterError(
                 f"{origin}:{lineno}: empty value for {key!r} — nested or "
