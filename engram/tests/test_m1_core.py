@@ -298,7 +298,8 @@ class TestDateValidationAndParsing(TempStoreMixin, unittest.TestCase):
     def test_date_re_calendar_validity(self):
         valid = ["2026-08-22", "2024-02-29", "2000-02-29", "2026-12-31", "2026-01-01", "2026-04-30"]
         invalid = ["2026-13-01", "2026-00-10", "2026-01-00", "2026-01-32", "2026-04-31",
-                   "2026-02-29", "1900-02-29", "2100-02-29", "0000-01-01", "not-a-date", ""]
+                   "2026-02-29", "1900-02-29", "2100-02-29", "0000-01-01", "not-a-date", "",
+                   "20260801", "2026-W31-6", "2026-213", "+2026-08-01", "2026-08-01T00:00:00"]
         for s in valid:
             self.assertTrue(bool(engram.DATE_RE.match(s)), f"Expected {s} to match DATE_RE")
         for s in invalid:
@@ -312,6 +313,9 @@ class TestDateValidationAndParsing(TempStoreMixin, unittest.TestCase):
         self.assertIsNone(engram.parse_iso_date(""))
         self.assertIsNone(engram.parse_iso_date("2026-13-01"))
         self.assertIsNone(engram.parse_iso_date("2026-02-29"))
+        # Nonconforming ISO variants accepted by date.fromisoformat on Python 3.11+ must return None
+        for variant in ("20260801", "2026-W31-6", "2026-213", "+2026-08-01", "2026-08-01T00:00:00"):
+            self.assertIsNone(engram.parse_iso_date(variant), f"Expected variant {variant} to return None")
 
     def test_validate_meta_rejects_invalid_calendar_dates(self):
         base_meta = {
