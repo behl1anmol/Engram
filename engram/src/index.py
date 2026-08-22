@@ -7,9 +7,9 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from exceptions import EngramError, FrontmatterError
-from frontmatter import DATE_RE, MEMORY_TYPES, validate_meta
+from frontmatter import MEMORY_TYPES, validate_meta
 from store import active_memory_files, read_memory
-from utils import _terms, atomic_write_text, estimate_tokens, is_protected
+from utils import _terms, atomic_write_text, estimate_tokens, is_protected, parse_iso_date
 
 # §9.3 ordering principle: behavioral memory outranks reference material.
 TYPE_PRIORITY = {"lesson": 3, "feedback": 3, "user": 2, "project": 2,
@@ -242,9 +242,8 @@ def rank_entries(entries: list, query: str = "") -> list:
     today_d = date.today()
     scored = []
     for e in entries:
-        exp = e.get("expires", "never")
-        if (exp != "never" and DATE_RE.match(exp)
-                and date.fromisoformat(exp) < today_d and not e.get("protected")):
+        exp_d = parse_iso_date(e.get("expires"))
+        if exp_d and exp_d < today_d and not e.get("protected"):
             continue  # expired but not yet swept: never serve stale memories
             # (protected past-due entries stay served — user hasn't decided yet, §6.6)
         overlap = 0
@@ -257,14 +256,13 @@ def rank_entries(entries: list, query: str = "") -> list:
         score = overlap * 10
         score += TYPE_PRIORITY.get(e["type"], 1) * 2
         score += min(e.get("times_applied", 0), 5) * 3
-        try:
-            age = (today_d - date.fromisoformat(e["updated"])).days
+        upd_d = parse_iso_date(e.get("updated"))
+        if upd_d:
+            age = (today_d - upd_d).days
             if age <= 30:
                 score += 2
             elif age <= 90:
                 score += 1
-        except ValueError:
-            pass
         scored.append((score, e))
     scored.sort(key=lambda t: (-t[0], t[1]["name"]))
     return [e for _, e in scored]
@@ -276,16 +274,16 @@ def expiring_soon(entries: list, days: int = 14, cap: int = 3) -> list:
     Protected memories are never auto-archived (§6.6), so past-due protected
     entries stay in this queue until the user extends or unprotects them —
     the queue is the only lifecycle mechanism protection leaves in place."""
-    horizon = date.today() + timedelta(days=days)
+    today_d = date.today()
+    horizon = today_d + timedelta(days=days)
     soon = []
     for e in entries:
-        exp = e.get("expires", "never")
-        if exp == "never" or not DATE_RE.match(exp):
+        exp_d = parse_iso_date(e.get("expires"))
+        if not exp_d:
             continue
-        exp_d = date.fromisoformat(exp)
         if e.get("protected") and exp_d <= horizon:
             soon.append(e)
-        elif date.today() <= exp_d <= horizon:
+        elif today_d <= exp_d <= horizon:
             soon.append(e)
     soon.sort(key=lambda e: e["expires"])
     return soon[:cap]
@@ -340,9 +338,8 @@ def build_recall_packet(root: Path, cfg: dict, query: str = "",
         except (OSError, FrontmatterError):
             stale = True
             return None
-        exp = meta.get("expires", "never")
-        if (exp != "never" and DATE_RE.match(exp)
-                and date.fromisoformat(exp) < today_d and not is_protected(meta)):
+        exp_d = parse_iso_date(meta.get("expires"))
+        if exp_d and exp_d < today_d and not is_protected(meta):
             stale = True
             return None
         if meta.get("hash") != e.get("hash"):

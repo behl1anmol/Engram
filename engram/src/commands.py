@@ -19,7 +19,7 @@ from config import (
 )
 from doctor import doctor_checks, doctor_fix
 from exceptions import EngramError, FrontmatterError
-from frontmatter import DATE_RE, NAME_RE, body_hash, serialize_memory, validate_meta
+from frontmatter import NAME_RE, body_hash, serialize_memory, validate_meta
 from index import (
     BACKENDS,
     build_recall_packet,
@@ -45,6 +45,7 @@ from utils import (
     current_agent,
     is_protected,
     parse_duration_days,
+    parse_iso_date,
     read_body_input,
     today,
 )
@@ -474,8 +475,8 @@ def cmd_purge(args) -> int:
             _, meta, _ = read_memory(p)
         except FrontmatterError:
             continue
-        archived = meta.get("archived")
-        if archived and DATE_RE.match(archived) and date.fromisoformat(archived) < cutoff:
+        arch_d = parse_iso_date(meta.get("archived"))
+        if arch_d and arch_d < cutoff:
             if is_protected(meta):
                 shielded.append(p.name)  # hand-archived while protected: never purge
                 continue
