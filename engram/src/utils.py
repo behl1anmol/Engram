@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from exceptions import EngramError
+from frontmatter import DATE_RE
 
 # Durations: days, weeks, months (~30d), years (~365d). Approximations are
 # deliberate and documented — expiry is a review trigger, not a contract date.
@@ -28,6 +29,16 @@ def is_wsl() -> bool:
 
 def today() -> str:
     return date.today().isoformat()
+
+
+def parse_iso_date(val: str | None) -> date | None:
+    """Parse a YYYY-MM-DD date safely, returning None for 'never', malformed, or invalid calendar dates."""
+    if not val or val == "never" or not isinstance(val, str) or not DATE_RE.match(val):
+        return None
+    try:
+        return date.fromisoformat(val)
+    except (ValueError, TypeError):
+        return None
 
 
 def utc_stamp() -> str:

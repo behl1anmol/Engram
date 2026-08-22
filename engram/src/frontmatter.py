@@ -20,7 +20,15 @@ INT_FIELDS = {"times_applied"}
 
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 KEY_RE = re.compile(r"^[a-z_]+$")
-DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+DATE_RE = re.compile(
+    r"^(?!0000)(?:"
+    r"\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30))"
+    r"|"
+    r"\d{4}-02-(?:0[1-9]|1\d|2[0-8])"
+    r"|"
+    r"(?:[0-9]{2}(?:0[48]|[2468][048]|[13579][26])|(?:[02468][048]|[13579][26])00)-02-29"
+    r")$"
+)
 
 def parse_memory_text(text: str, origin: str = "<memory>"):
     """Parse a memory file into (meta: dict, body: str).

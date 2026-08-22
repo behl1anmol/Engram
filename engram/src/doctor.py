@@ -7,10 +7,10 @@ from pathlib import Path
 
 from config import STORE_DIRS, SUPPORTED_SCHEMA_VERSIONS, load_config
 from exceptions import EngramError, FrontmatterError
-from frontmatter import DATE_RE, body_hash, serialize_memory, validate_meta
+from frontmatter import body_hash, serialize_memory, validate_meta
 from index import get_backend
 from store import active_memory_files, journal_month_dirs, read_memory, sweep_expired
-from utils import atomic_write_text, is_protected, is_wsl, today, utc_stamp
+from utils import atomic_write_text, is_protected, is_wsl, parse_iso_date, today, utc_stamp
 
 
 def doctor_checks(root: Path) -> list:
@@ -67,9 +67,8 @@ def doctor_checks(root: Path) -> list:
             continue
         if meta["hash"] != body_hash(body):
             drift.append(p.name)
-        exp = meta.get("expires", "never")
-        if (exp != "never" and DATE_RE.match(exp)
-                and date.fromisoformat(exp) < today_d and not is_protected(meta)):
+        exp_d = parse_iso_date(meta.get("expires"))
+        if exp_d and exp_d < today_d and not is_protected(meta):
             expired.append(p.name)  # protected past-due: review queue's job (§6.6)
     if bad:
         checks.append({"check": "memory-schema", "status": "warn",

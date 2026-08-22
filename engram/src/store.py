@@ -6,8 +6,8 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from exceptions import ConflictError, EngramError, FrontmatterError
-from frontmatter import DATE_RE, body_hash, parse_memory_text, serialize_memory, validate_meta
-from utils import atomic_write_text, is_protected, parse_duration_days, today, utc_stamp
+from frontmatter import body_hash, parse_memory_text, serialize_memory, validate_meta
+from utils import atomic_write_text, is_protected, parse_duration_days, parse_iso_date, today, utc_stamp
 
 # §14 secret deny-patterns. Writers refuse content matching any of these.
 SECRET_PATTERNS = (
@@ -225,8 +225,8 @@ def sweep_expired(root: Path):
             continue  # nonconforming files are doctor's business, not sweep's
         if is_protected(meta):
             continue  # protected: no automated lifecycle action, ever (§6.6)
-        exp = meta.get("expires", "never")
-        if exp != "never" and DATE_RE.match(exp) and date.fromisoformat(exp) < today_d:
+        exp_d = parse_iso_date(meta.get("expires"))
+        if exp_d and exp_d < today_d:
             swept.append(archive_memory(root, path, meta, body))
     return swept
 

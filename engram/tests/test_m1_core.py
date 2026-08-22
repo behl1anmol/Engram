@@ -294,5 +294,76 @@ class TestStrictParser(TempStoreMixin, unittest.TestCase):
         self.assertIn("kebab-case", err)
 
 
+class TestDateValidationAndParsing(TempStoreMixin, unittest.TestCase):
+    def test_date_re_calendar_validity(self):
+        valid = ["2026-08-22", "2024-02-29", "2000-02-29", "2026-12-31", "2026-01-01", "2026-04-30"]
+        invalid = ["2026-13-01", "2026-00-10", "2026-01-00", "2026-01-32", "2026-04-31",
+                   "2026-02-29", "1900-02-29", "2100-02-29", "0000-01-01", "not-a-date", "",
+                   "20260801", "2026-W31-6", "2026-213", "+2026-08-01", "2026-08-01T00:00:00"]
+        for s in valid:
+            self.assertTrue(bool(engram.DATE_RE.match(s)), f"Expected {s} to match DATE_RE")
+        for s in invalid:
+            self.assertFalse(bool(engram.DATE_RE.match(s)), f"Expected {s} not to match DATE_RE")
+
+    def test_parse_iso_date(self):
+        self.assertEqual(engram.parse_iso_date("2026-08-22"), date(2026, 8, 22))
+        self.assertEqual(engram.parse_iso_date("2024-02-29"), date(2024, 2, 29))
+        self.assertIsNone(engram.parse_iso_date("never"))
+        self.assertIsNone(engram.parse_iso_date(None))
+        self.assertIsNone(engram.parse_iso_date(""))
+        self.assertIsNone(engram.parse_iso_date("2026-13-01"))
+        self.assertIsNone(engram.parse_iso_date("2026-02-29"))
+        # Nonconforming ISO variants accepted by date.fromisoformat on Python 3.11+ must return None
+        for variant in ("20260801", "2026-W31-6", "2026-213", "+2026-08-01", "2026-08-01T00:00:00"):
+            self.assertIsNone(engram.parse_iso_date(variant), f"Expected variant {variant} to return None")
+
+    def test_validate_meta_rejects_invalid_calendar_dates(self):
+        base_meta = {
+            "name": "valid-name",
+            "description": "test",
+            "type": "feedback",
+            "created": "2026-08-22",
+            "updated": "2026-08-22",
+            "expires": "2027-08-22",
+            "hash": "abcdef1234567890",
+            "source_agent": "user",
+        }
+        engram.validate_meta(base_meta)
+
+        for bad_date in ("2026-13-01", "2026-02-29", "2026-04-31", "0000-01-01"):
+            meta = dict(base_meta, created=bad_date)
+            with self.assertRaises(engram.FrontmatterError):
+                engram.validate_meta(meta)
+
+            meta = dict(base_meta, updated=bad_date)
+            with self.assertRaises(engram.FrontmatterError):
+                engram.validate_meta(meta)
+
+            meta = dict(base_meta, expires=bad_date)
+            with self.assertRaises(engram.FrontmatterError):
+                engram.validate_meta(meta)
+
+    def test_corrupted_expires_does_not_crash_lifecycle_or_rank(self):
+        self.add(name="corrupted-exp")
+        path = engram.find_memory(self.store, "corrupted-exp")
+        _, meta, body = engram.read_memory(path)
+        meta["expires"] = "2026-13-01"
+        meta["updated"] = "2026-99-99"
+        engram.atomic_write_text(path, engram.serialize_memory(meta, body))
+
+        # sweep_expired should not crash
+        swept = engram.sweep_expired(self.store)
+        self.assertEqual(swept, [])
+
+        # rank_entries should not crash
+        entries = [meta]
+        ranked = engram.rank_entries(entries, "test")
+        self.assertEqual(len(ranked), 1)
+
+        # expiring_soon should not crash
+        soon = engram.expiring_soon(entries)
+        self.assertEqual(soon, [])
+
+
 if __name__ == "__main__":
     unittest.main()
