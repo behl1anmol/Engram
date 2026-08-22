@@ -47,7 +47,7 @@ def plant_memories(store: Path, n: int):
         mtype = types[i % len(types)]
         topic = TOPICS[i % len(TOPICS)]
         body = f"Fixture body {i} about {topic}.\n"
-        meta = {
+        meta: dict = {
             "name": f"fix-{i:04d}",
             "description": f"Fixture {i}: {topic} note",
             "type": mtype,
@@ -133,7 +133,10 @@ class TestInterfaceCompliance(TempStoreMixin, unittest.TestCase):
 
         run(["lesson", "applied", "sq-lesson"])
         be = engram.get_backend(self.store, engram.load_config(self.store))
-        self.assertEqual(be.get("sq-lesson")["times_applied"], 1)
+        entry = be.get("sq-lesson")
+        self.assertIsNotNone(entry)
+        assert entry is not None
+        self.assertEqual(entry["times_applied"], 1)
 
         code, _, _ = run(["journal", "--slug", "sq-day",
                           "--description", "Sqlite journal day"],
@@ -168,11 +171,13 @@ class TestScaleSuggestion(TempStoreMixin, unittest.TestCase):
         run(["reindex"])
         check = self._scale_check()
         # below threshold: must not warn on count (timing warns only on slow disks)
-        if check["status"] == "warn":
+        if check is not None and check["status"] == "warn":
             self.assertNotIn("501", check["detail"])
         plant_memories(self.store, 600)  # overwrites first 200, total 600
         run(["reindex"])
         check = self._scale_check()
+        self.assertIsNotNone(check)
+        assert check is not None
         self.assertEqual(check["status"], "warn")
         self.assertIn("consent", check["detail"])
         self.assertIn("reindex --backend sqlite", check["detail"])

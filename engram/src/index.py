@@ -292,12 +292,15 @@ def expiring_soon(entries: list, days: int = 14, cap: int = 3) -> list:
 
 
 def build_recall_packet(root: Path, cfg: dict, query: str = "",
-                        budget: int = None) -> str:
+                        budget: int | None = None) -> str:
     """§9.2 recall packet: ranked bodies within budget, description stubs
     past it, latest journal entries, expiry review queue. Self-heals a
     drifted index (missing files) by rebuilding once."""
     backend = get_backend(root, cfg)
     budget = budget or cfg.get("recall_token_budget", 1500)
+    non_journal: list = []
+    journal: list = []
+    ranked: list = []
 
     for attempt in (1, 2):
         entries = backend.query(_terms(query) if query else None)
